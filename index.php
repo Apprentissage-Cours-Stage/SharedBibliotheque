@@ -3,16 +3,16 @@ session_start();
 require_once 'includes/db.php'; // Connexion à la base de données
 
 // Redirection si l'utilisateur est déjà connecté
-if (isset($_SESSION['user_id'])) {
+if (isset($_SESSION['ID_Utilisateurs'])) {
     // Récupérer le rôle de l'utilisateur
-    $userId = $_SESSION['user_id'];
-    $query = $conn->prepare("SELECT role FROM users WHERE id = ?");
+    $userId = $_SESSION['ID_Utilisateurs'];
+    $query = $conn->prepare("SELECT role FROM connexion WHERE ID_Utilisateurs = ?");
     $query->bind_param("i", $userId);
     $query->execute();
     $result = $query->get_result();
     if ($result && $result->num_rows === 1) {
         $user = $result->fetch_assoc();
-        if ($user['role'] === 'admin') {
+        if ($user['Role'] === 'Administrateur') {
             header("Location: admin/index.php"); // Dashboard admin
         } else {
             header("Location: dashboard.php"); // Dashboard utilisateur
@@ -22,7 +22,7 @@ if (isset($_SESSION['user_id'])) {
 }
 
 // Récupération des 5 derniers livres disponibles pour affichage
-$booksQuery = "SELECT id, titre, auteur, date_publication, genre FROM livres WHERE statut = 'Disponible' ORDER BY id DESC LIMIT 5";
+$booksQuery = "SELECT ID, Titre, Accroche, Auteur, Date_Publi, Genre FROM livres WHERE Disponibilité = 'Disponible' ORDER BY id DESC LIMIT 5";
 $booksResult = $conn->query($booksQuery);
 ?>
 
@@ -49,8 +49,8 @@ $booksResult = $conn->query($booksQuery);
                 <ul>
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
                         <li>
-                            <strong><?= htmlspecialchars($book['titre']) ?></strong> par <?= htmlspecialchars($book['auteur']) ?> 
-                            (<?= htmlspecialchars($book['date_publication']) ?>) - Genre: <?= htmlspecialchars($book['genre']) ?>
+                            <strong><?= htmlspecialchars($book['Titre']) ?></strong> par <?= htmlspecialchars($book['Auteur']) ?> 
+                            (<?= htmlspecialchars($book['Date_Publi']) ?>) - Genre: <?= htmlspecialchars($book['Genre']) ?>
                         </li>
                     <?php endwhile; ?>
                 </ul>
