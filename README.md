@@ -33,4 +33,4 @@ Vous trouverez ci-dessous le schéma de la base de données :
 
 ## 👨‍💻 Auteurs
 
-Projet développé par les étudiants de **B2**.  
+Projet développé par **Vinhais Chaves Vandemeulebrouck Mattéo et Robin Pruvot**.  
