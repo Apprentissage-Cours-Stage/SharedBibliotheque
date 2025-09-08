@@ -9,6 +9,7 @@ Ce site permet de gérer les réservations de livres au sein d'une bibliothèque
 
 Pour explorer le contenu de la base de données et découvrir son agencement, vous pouvez utiliser le compte suivant :
 
+- **Adresse de la BDD** : `192.168.100.14/phpmyadmin`
 - **Utilisateur** : `TPGIT`  
 - **Mot de passe** : `gitsio2025`
 
