@@ -1,1 +1,0 @@
-<!-- La page pour modifier le livre dans la BDD -->
