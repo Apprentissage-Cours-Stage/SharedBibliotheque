@@ -36,7 +36,7 @@ $booksResult = $conn->query($booksQuery);
     <header>
         <h1>Bienvenue à la Bibliothèque</h1>
         <nav>
-            <?php if (!empty($_SESSION['ID_Utilisateurs'])): ?>
+            <?php if (!empty($_SESSION['user_id'])): ?>
                 <a href="profile.php">Mon compte</a>
             <?php else: ?>
                 <a href="signup.php">Inscription</a> |
@@ -66,7 +66,7 @@ $booksResult = $conn->query($booksQuery);
 
         <section>
             <h2>Commencez dès maintenant</h2>
-            <?php if (empty($_SESSION['ID_Utilisateurs'])): ?>
+            <?php if (empty($_SESSION['user_id'])): ?>
                 <p>Inscrivez-vous pour réserver vos livres préférés ou connectez-vous si vous avez déjà un compte.</p>
                 <a href="signup.php" class="button">S'inscrire</a>
                 <a href="signin.php" class="button">Se connecter</a>
