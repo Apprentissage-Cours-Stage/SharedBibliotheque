@@ -1,0 +1,159 @@
+/* ========== assets/css/style.css ========== */
+/* Reset léger + variables */
+:root{
+    --bg: #0f172a;            /* bleu nuit */
+    --panel: #111827;         /* gris très foncé */
+    --muted: #94a3b8;         /* gris bleuté */
+    --text: #e5e7eb;          /* gris clair */
+    --primary: #22c55e;       /* vert */
+    --primary-700:#16a34a;
+    --accent: #60a5fa;        /* bleu clair */
+    --danger:#ef4444;
+    --radius:14px;
+    --shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";
+    background: radial-gradient(1200px 800px at 80% -10%, rgba(96,165,250,.12), transparent 40%),
+                radial-gradient(900px 600px at -10% 110%, rgba(34,197,94,.10), transparent 35%),
+                var(--bg);
+    color:var(--text);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  
+  a{color:var(--accent);text-decoration:none}
+  a:hover{opacity:.9;text-decoration:underline}
+  
+  .container{
+    max-width:1050px;margin:0 auto;padding:24px;
+  }
+  
+  /* Header & Nav */
+  header{
+    position:sticky; top:0; z-index:10;
+    background: rgba(17,24,39,.7);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(148,163,184,.12);
+  }
+  header .bar{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:16px; padding:18px 24px; max-width:1100px; margin:0 auto;
+  }
+  .brand{
+    display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:.3px;
+  }
+  .brand .dot{width:10px;height:10px;border-radius:999px;background:linear-gradient(135deg,var(--primary),#10b981)}
+  nav a{
+    display:inline-block; padding:8px 12px; border-radius:10px;
+  }
+  nav a:hover{background:rgba(148,163,184,.08);text-decoration:none}
+  
+  /* Hero / section intro */
+  .hero{
+    padding:48px 0 8px;
+    text-align:center;
+  }
+  h1{font-size: clamp(28px, 3.6vw, 40px); line-height:1.2; margin-bottom:8px}
+  .subtitle{color:var(--muted); font-size:15px;}
+  
+  /* Call to action buttons */
+  .actions{margin-top:22px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap}
+  .button{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    padding:12px 18px; border-radius:12px; font-weight:600; border:1px solid transparent;
+    background:linear-gradient(135deg,var(--primary),#10b981); color:#062e0f;
+    box-shadow: var(--shadow);
+  }
+  .button:hover{filter:saturate(1.05) brightness(1.05)}
+  .button.secondary{
+    background:transparent; color:var(--text);
+    border:1px solid rgba(148,163,184,.22);
+    box-shadow:none;
+  }
+  .button.secondary:hover{background:rgba(148,163,184,.08)}
+  
+  /* Sections */
+  main section{
+    margin:28px auto; padding:22px;
+    background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.00));
+    border:1px solid rgba(148,163,184,.15);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    max-width:1050px;
+  }
+  
+  /* Liste des livres */
+  .books{
+    margin-top:10px;
+    display:grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr));
+    gap:16px;
+  }
+  .book{
+    background:var(--panel);
+    border:1px solid rgba(148,163,184,.14);
+    border-radius:16px; padding:16px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .book h3{font-size:17px}
+  .meta{font-size:13px;color:var(--muted)}
+  .tag{
+    display:inline-block; font-size:12px; color:#062e0f; font-weight:700;
+    background:linear-gradient(135deg,var(--primary),#10b981);
+    padding:4px 8px; border-radius:999px; width:max-content;
+  }
+  
+  /* Listes simples (fallback si <ul> sans cartes) */
+  ul.simple{list-style:none;margin-top:8px}
+  ul.simple li{
+    padding:10px 12px; border-radius:10px;
+    border:1px dashed rgba(148,163,184,.2);
+    background:rgba(255,255,255,.02);
+  }
+  ul.simple li+li{margin-top:8px}
+  
+  /* Formulaires (signin / signup, liens depuis index) */
+  form{
+    display:grid; gap:12px; margin-top:14px;
+  }
+  label{font-size:14px;color:var(--muted)}
+  input, select{
+    background:var(--panel); color:var(--text);
+    border:1px solid rgba(148,163,184,.22);
+    border-radius:12px; padding:10px 12px; outline:none;
+  }
+  input:focus, select:focus{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(96,165,250,.18);
+  }
+  
+  /* Messages */
+  .alert{padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.25);background:rgba(148,163,184,.08)}
+  .alert.error{border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.12); color:#fecaca}
+  
+  /* Footer */
+  footer{
+    margin:32px 0 16px; text-align:center; color:var(--muted); font-size:14px;
+  }
+  
+  /* Utilitaires */
+  .hidden{display:none!important}
+  .center{text-align:center}
+  .spacer{height:12px}
+  
+  /* Responsive */
+  @media (max-width:680px){
+    header .bar{padding:14px 16px}
+    main section{padding:16px}
+  }
+  
+  /* Animations subtiles */
+  @media (prefers-reduced-motion: no-preference){
+    .button{transition: transform .08s ease, filter .12s ease}
+    .button:active{transform: translateY(1px)}
+    .book{transition: transform .12s ease, box-shadow .12s ease}
+    .book:hover{transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,.45)}
+  }
+  
