@@ -37,13 +37,15 @@ $booksResult = $conn->query($booksQuery);
     <header>
         <h1>Bienvenue à la Bibliothèque</h1>
         <nav>
-            <?php if (!empty($_SESSION['user_id'])): ?>
-                <a href="profile.php">Mon compte</a>
-            <?php else: ?>
-                <a href="signup.php">Inscription</a> |
-                <a href="signin.php">Connexion</a>
-            <?php endif; ?>
-        </nav>
+  <?php if (!empty($_SESSION['user_id'])): ?>
+    <a href="profile.php">Mon compte</a> |
+    <a href="logout.php" class="button secondary">Déconnexion</a>
+  <?php else: ?>
+    <a href="signup.php">Inscription</a> |
+    <a href="signin.php">Connexion</a>
+  <?php endif; ?>
+</nav>
+
     </header>
 
     <main>
