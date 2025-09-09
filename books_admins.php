@@ -1,1 +1,319 @@
-<!-- Fichier affichant la liste des livres pour les admins du site leur permettant de les modifier, ajouter ou supprimer -->
+<?php
+
+
+// Activer l'affichage des erreurs pour le débogage (à désactiver en production)
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+session_start();
+
+// Vérifier l'existence du fichier de connexion
+if (!file_exists('includes/db.php')) {
+    die('<h1>Erreur de configuration</h1><p>Le fichier de connexion à la base de données est introuvable.</p>');
+}
+
+require_once 'includes/db.php';
+
+// Vérifier la connexion à la base de données
+if (!isset($conn) || !$conn) {
+    die('<h1>Erreur de connexion</h1><p>Impossible de se connecter à la base de données.</p>');
+}
+
+
+// Force UTF-8 output for proper accents
+header('Content-Type: text/html; charset=UTF-8');
+
+// Vérifier si l'utilisateur est admin
+if (!isset($_SESSION['user_id'])) {
+    header("Location: signin.php");
+    exit();
+}
+
+$userId = (int)$_SESSION['user_id'];
+$userQuery = $conn->prepare("SELECT `Role` FROM connexion WHERE ID_Utilisateurs = ?");
+$userQuery->bind_param("i", $userId);
+$userQuery->execute();
+$userResult = $userQuery->get_result();
+if (!$userResult || $userResult->num_rows === 0) {
+    header("Location: dashboard.php");
+    exit();
+}
+$user = $userResult->fetch_assoc();
+if ($user['Role'] !== 'Administrateur') {
+    header("Location: dashboard.php");
+    exit();
+}
+
+$message = '';
+$messageType = '';
+
+// Actions admin
+if ($_POST) {
+    if (isset($_POST['change_status'])) {
+        $bookId = (int)$_POST['book_id'];
+        $newStatus = (int)$_POST['new_status'];
+        
+        $updateQuery = $conn->prepare("UPDATE livres SET `Disponibilité` = ? WHERE ID = ?");
+        $updateQuery->bind_param("ii", $newStatus, $bookId);
+        
+        if ($updateQuery->execute()) {
+            // Si le statut devient "Disponible", supprimer les réservations
+            if ($newStatus === 1) {
+                $deleteReservQuery = $conn->prepare("DELETE FROM historique WHERE ID_Livres = ? AND Date_Reservation IS NOT NULL");
+                $deleteReservQuery->bind_param("i", $bookId);
+                $deleteReservQuery->execute();
+            }
+            $message = "Statut mis à jour avec succès !";
+            $messageType = 'success';
+        } else {
+            $message = "Erreur lors de la mise à jour.";
+            $messageType = 'error';
+        }
+    }
+
+    if (isset($_POST['cancel_reservation'])) {
+        $reservationId = (int)$_POST['reservation_id'];
+        $bookId = (int)$_POST['book_id'];
+        
+        // Supprimer la réservation
+        $deleteQuery = $conn->prepare("DELETE FROM historique WHERE ID_Reservation = ?");
+        $deleteQuery->bind_param("i", $reservationId);
+        
+        if ($deleteQuery->execute()) {
+            // Remettre le livre en disponible
+            $updateBookQuery = $conn->prepare("UPDATE livres SET `Disponibilité` = 1 WHERE ID = ?");
+            $updateBookQuery->bind_param("i", $bookId);
+            $updateBookQuery->execute();
+            
+            $message = "Réservation annulée avec succès !";
+            $messageType = 'success';
+        } else {
+            $message = "Erreur lors de l'annulation.";
+            $messageType = 'error';
+        }
+    }
+}
+
+// Filtres
+$searchTerm = isset($_GET['search']) ? trim($_GET['search']) : '';
+$statusFilter = isset($_GET['status']) ? (int)$_GET['status'] : 0;
+
+// Construction de la requête avec filtres
+$whereConditions = [];
+$params = [];
+$types = '';
+
+if ($searchTerm) {
+    $whereConditions[] = "(l.Titre LIKE ? OR a.Nom_Auteur LIKE ?)";
+    $searchParam = "%$searchTerm%";
+    $params[] = $searchParam;
+    $params[] = $searchParam;
+    $types .= 'ss';
+}
+if ($statusFilter > 0) {
+    $whereConditions[] = "l.`Disponibilité` = ?";
+    $params[] = $statusFilter;
+    $types .= 'i';
+}
+$whereClause = $whereConditions ? ('WHERE ' . implode(' AND ', $whereConditions)) : '';
+
+// Requête principale avec informations de réservation
+$booksQuery = "SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur,
+                      g.`Libéllé_Genre` AS `Libéllé_Genre`, s.`Libéllé_Status` AS `Libéllé_Status`, s.ID_Status,
+                      h.ID_Reservation, h.Date_Reservation, c.Email AS ReservedBy
+               FROM livres l
+               JOIN auteurs a ON l.Auteur = a.ID_Auteur
+               JOIN genre g ON l.Genre = g.ID_Genre
+               JOIN status s ON l.`Disponibilité` = s.ID_Status
+               LEFT JOIN historique h ON l.ID = h.ID_Livres AND h.Date_Reservation IS NOT NULL
+               LEFT JOIN connexion c ON h.ID_utilisateurs = c.ID_Utilisateurs
+               $whereClause
+               ORDER BY l.Titre ASC";
+
+$stmt = $conn->prepare($booksQuery);
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$booksResult = $stmt->get_result();
+
+// Statuts pour filtres et formulaires
+$statusQuery = "SELECT ID_Status, `Libéllé_Status` FROM status ORDER BY `Libéllé_Status`";
+$statusResult = $conn->query($statusQuery);
+$statusForFilter = $conn->query($statusQuery);
+
+// Statistiques rapides
+$statsQuery = "SELECT 
+                 COUNT(*) AS total,
+                 SUM(CASE WHEN `Disponibilité` = 1 THEN 1 ELSE 0 END) AS disponibles,
+                 SUM(CASE WHEN `Disponibilité` = 2 THEN 1 ELSE 0 END) AS reserves,
+                 SUM(CASE WHEN `Disponibilité` = 3 THEN 1 ELSE 0 END) AS empruntes
+               FROM livres";
+$statsResult = $conn->query($statsQuery);
+$stats = $statsResult->fetch_assoc();
+?>
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - Gestion des Livres</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: var(--panel); border: 1px solid rgba(148,163,184,.14); border-radius: 12px; padding: 16px; text-align: center; }
+        .stat-number { font-size: 24px; font-weight: 700; color: var(--primary); }
+        .admin-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+        .admin-actions select { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3); background: var(--panel); color: var(--text); }
+        .admin-actions button { padding: 4px 8px; font-size: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; }
+        .reservation-info { background: rgba(96,165,250,.1); border: 1px solid rgba(96,165,250,.3); border-radius: 8px; padding: 8px; margin: 8px 0; font-size: 13px; }
+    </style>
+    </head>
+<body>
+    <header>
+        <div class="bar">
+            <div class="brand">
+                <div class="dot"></div>
+                Admin - Bibliothèque
+            </div>
+            <nav>
+                <a href="dashboard.php">Dashboard</a>
+                <a href="books_admins.php">Gestion Livres</a>
+                <a href="logout.php">Déconnexion</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="hero">
+            <h1>Gestion des Livres</h1>
+            <p class="subtitle">Administration complète du catalogue</p>
+        </div>
+
+        <?php if ($message): ?>
+            <div class="alert <?= $messageType === 'error' ? 'error' : '' ?>">
+                <?= htmlspecialchars($message) ?>
+            </div>
+        <?php endif; ?>
+
+        <!-- Statistiques -->
+        <section>
+            <h2>Statistiques</h2>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-number"><?= (int)$stats['total'] ?></div>
+                    <div>Total Livres</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" style="color: var(--primary)"><?= (int)$stats['disponibles'] ?></div>
+                    <div>Disponibles</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" style="color: #f59e0b"><?= (int)$stats['reserves'] ?></div>
+                    <div>Réservés</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" style="color: var(--danger)"><?= (int)$stats['empruntes'] ?></div>
+                    <div>Empruntés</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filtres -->
+        <section>
+            <h2>Recherche et Filtres</h2>
+            <form method="GET" style="display: grid; grid-template-columns: 1fr 200px auto; gap: 12px; align-items: end;">
+                <div>
+                    <label for="search">Rechercher un livre ou auteur</label>
+                    <input type="text" id="search" name="search" value="<?= htmlspecialchars($searchTerm) ?>" placeholder="Titre ou auteur...">
+                </div>
+                
+                <div>
+                    <label for="status">Statut</label>
+                    <select id="status" name="status">
+                        <option value="0">Tous les statuts</option>
+                        <?php while ($status = $statusForFilter->fetch_assoc()): ?>
+                            <option value="<?= $status['ID_Status'] ?>" <?= $statusFilter == $status['ID_Status'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($status['Libéllé_Status']) ?>
+                            </option>
+                        <?php endwhile; ?>
+                    </select>
+                </div>
+                
+                <button type="submit" class="button">Filtrer</button>
+            </form>
+        </section>
+
+        <!-- Liste des livres -->
+        <section>
+            <h2>Catalogue Complet</h2>
+            <?php if ($booksResult && $booksResult->num_rows > 0): ?>
+                <div class="books">
+                    <?php while ($book = $booksResult->fetch_assoc()): ?>
+                        <div class="book">
+                            <h3><?= htmlspecialchars($book['Titre']) ?></h3>
+                            <div class="meta">
+                                <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
+                                <strong>Genre:</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
+                                <strong>Publication:</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
+                            </div>
+                            
+                            <?php if (!empty($book['Accroche'])): ?>
+                                <p style="font-size: 14px; color: var(--muted); margin: 8px 0;">
+                                    <?= htmlspecialchars($book['Accroche']) ?>
+                                </p>
+                            <?php endif; ?>
+                            
+                            <!-- Informations de réservation -->
+                            <?php if (!empty($book['ID_Reservation'])): ?>
+                                <div class="reservation-info">
+                                    <strong>Réservé par:</strong> <?= htmlspecialchars($book['ReservedBy']) ?><br>
+                                    <strong>Date:</strong> <?= date('d/m/Y H:i', strtotime($book['Date_Reservation'])) ?>
+                                    <form method="POST" style="margin-top: 8px;">
+                                        <input type="hidden" name="reservation_id" value="<?= (int)$book['ID_Reservation'] ?>">
+                                        <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
+                                        <button type="submit" name="cancel_reservation" class="button" style="background: var(--danger); padding: 4px 8px; font-size: 12px;">
+                                            Annuler Réservation
+                                        </button>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
+                            
+                            <div style="margin-top: auto;">
+                                <span class="tag" style="background: <?= $book['ID_Status'] == 1 ? 'linear-gradient(135deg,var(--primary),#10b981)' : ($book['ID_Status'] == 2 ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,var(--danger),#dc2626)') ?>">
+                                    <?= htmlspecialchars($book['Libéllé_Status']) ?>
+                                </span>
+                                
+                                <!-- Actions admin -->
+                                <form method="POST" class="admin-actions">
+                                    <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
+                                    <select name="new_status">
+                                        <?php 
+                                        $statusResult->data_seek(0); // Reset pointer
+                                        while ($status = $statusResult->fetch_assoc()): 
+                                        ?>
+                                            <option value="<?= $status['ID_Status'] ?>" <?= $book['ID_Status'] == $status['ID_Status'] ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($status['Libéllé_Status']) ?>
+                                            </option>
+                                        <?php endwhile; ?>
+                                    </select>
+                                    <button type="submit" name="change_status">Changer</button>
+                                </form>
+                            </div>
+                        </div>
+                    <?php endwhile; ?>
+                </div>
+            <?php else: ?>
+                <p>Aucun livre trouvé avec ces critères.</p>
+            <?php endif; ?>
+        </section>
+    </div>
+
+    <footer>
+        <p>&copy; <?= date("Y") ?> Bibliothèque - Administration</p>
+    </footer>
+</body>
+</html>
+

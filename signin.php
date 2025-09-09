@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Adresse e-mail invalide.";
     } else {
-        $stmt = $conn->prepare("SELECT ID_Utilisateurs, Email, MDP FROM connexion WHERE Email = ?");
+        $stmt = $conn->prepare("SELECT ID_Utilisateurs, Email, MDP, Role FROM connexion WHERE Email = ?");
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($user && password_verify($password, $user['MDP'])) {
             $_SESSION['user_id'] = $user['ID_Utilisateurs'];
             $_SESSION['email']   = $user['Email'];
+            $_SESSION['role'] = $user['Role'];
             header("Location: index.php");
             exit;
         } else {
