@@ -33,6 +33,7 @@ $booksResult = $conn->query($booksQuery);
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
+    
     <header>
         <h1>Bienvenue à la Bibliothèque</h1>
         <nav>
