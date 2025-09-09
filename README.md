@@ -34,4 +34,7 @@ Vous trouverez ci-dessous le schéma de la base de données :
 
 ## 👨‍💻 Auteurs
 
-Projet développé par **Vinhais Chaves Vandemeulebrouck Mattéo et Robin Pruvot**.  
+Projet développé par : 
+  - **Cordinateurs et gestionnaire du Github :** Vinhais Chaves Vandemeulebrouck Mattéo
+  - **Développeur de l'administration :** Louvet Cédric
+  - **Développeur de la partie utilisateurs :** Pruvot Robin
