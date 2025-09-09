@@ -1,28 +1,27 @@
 <?php
+// Debug (à désactiver en prod)
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
 session_start();
-require_once 'includes/db.php'; // Connexion à la base de données
 
-// Redirection si l'utilisateur est déjà connecté
-if (isset($_SESSION['ID_Utilisateurs'])) {
-    // Récupérer le rôle de l'utilisateur
-    $userId = $_SESSION['ID_Utilisateurs'];
-    $query = $conn->prepare("SELECT role FROM connexion WHERE ID_Utilisateurs = ?");
-    $query->bind_param("i", $userId);
-    $query->execute();
-    $result = $query->get_result();
-    if ($result && $result->num_rows === 1) {
-        $user = $result->fetch_assoc();
-        if ($user['Role'] === 'Administrateur') {
-            header("Location: admin/index.php"); // Dashboard admin
-        } else {
-            header("Location: dashboard.php"); // Dashboard utilisateur
-        }
-        exit();
-    }
+// Connexion BDD
+if (!file_exists('includes/db.php')) {
+    die('<h1>Erreur de configuration</h1><p>Le fichier de connexion à la base de données est introuvable.</p>');
 }
+require_once 'includes/db.php';
 
-// Récupération des 5 derniers livres disponibles pour affichage
-$booksQuery = "SELECT ID, Titre, Accroche, Auteur, Date_Publi, Genre FROM livres WHERE Disponibilité = 'Disponible' ORDER BY id DESC LIMIT 5";
+// Récupération des 5 derniers livres disponibles
+$booksQuery = "SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi,
+a.Nom_Auteur, g.Libéllé_Genre, s.Libéllé_Status
+FROM livres l
+JOIN auteurs a ON l.Auteur = a.ID_Auteur
+JOIN genre g ON l.Genre = g.ID_Genre
+JOIN status s ON l.Disponibilité = s.ID_Status
+WHERE s.Libéllé_Status = 'Disponible'
+ORDER BY l.ID DESC
+LIMIT 5";
 $booksResult = $conn->query($booksQuery);
 ?>
 
@@ -37,8 +36,12 @@ $booksResult = $conn->query($booksQuery);
     <header>
         <h1>Bienvenue à la Bibliothèque</h1>
         <nav>
-            <a href="signup.php">Inscription</a> |
-            <a href="signin.php">Connexion</a>
+            <?php if (!empty($_SESSION['ID_Utilisateurs'])): ?>
+                <a href="profile.php">Mon compte</a>
+            <?php else: ?>
+                <a href="signup.php">Inscription</a> |
+                <a href="signin.php">Connexion</a>
+            <?php endif; ?>
         </nav>
     </header>
 
@@ -49,8 +52,10 @@ $booksResult = $conn->query($booksQuery);
                 <ul>
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
                         <li>
-                            <strong><?= htmlspecialchars($book['Titre']) ?></strong> par <?= htmlspecialchars($book['Auteur']) ?> 
-                            (<?= htmlspecialchars($book['Date_Publi']) ?>) - Genre: <?= htmlspecialchars($book['Genre']) ?>
+                            <strong><?= htmlspecialchars($book['Titre']) ?></strong> 
+                            par <?= htmlspecialchars($book['Nom_Auteur']) ?> 
+                            (<?= htmlspecialchars($book['Date_Publi']) ?>) - 
+                            Genre: <?= htmlspecialchars($book['Libéllé_Genre']) ?>
                         </li>
                     <?php endwhile; ?>
                 </ul>
@@ -61,9 +66,14 @@ $booksResult = $conn->query($booksQuery);
 
         <section>
             <h2>Commencez dès maintenant</h2>
-            <p>Inscrivez-vous pour réserver vos livres préférés ou connectez-vous si vous avez déjà un compte.</p>
-            <a href="signup.php" class="button">S'inscrire</a>
-            <a href="signin.php" class="button">Se connecter</a>
+            <?php if (empty($_SESSION['ID_Utilisateurs'])): ?>
+                <p>Inscrivez-vous pour réserver vos livres préférés ou connectez-vous si vous avez déjà un compte.</p>
+                <a href="signup.php" class="button">S'inscrire</a>
+                <a href="signin.php" class="button">Se connecter</a>
+            <?php else: ?>
+                <p>Bienvenue, vous pouvez accéder à votre espace personnel.</p>
+                <a href="profile.php" class="button">Mon compte</a>
+            <?php endif; ?>
         </section>
     </main>
 
