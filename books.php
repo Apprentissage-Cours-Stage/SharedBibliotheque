@@ -46,27 +46,26 @@ if ($_POST && isset($_POST['reserve_book'])) {
 
     if ($checkResult->num_rows > 0) {
         $book = $checkResult->fetch_assoc();
-    
+
         // Créer la réservation sans vérifier si elle existe déjà
         $reserveQuery = $conn->prepare("
             INSERT INTO historique (ID_utilisateurs, ID_Livres, Date_Reservation, Status_reservation) 
             VALUES (?, ?, NOW(), 'En Cours')
         ");
         $reserveQuery->bind_param("ii", $userId, $bookId);
-    
+
         if ($reserveQuery->execute()) {
             // Changer le statut du livre à "Réservé" (ID 2)
             $updateQuery = $conn->prepare("UPDATE livres SET Disponibilité = 2 WHERE ID = ?");
             $updateQuery->bind_param("i", $bookId);
             $updateQuery->execute();
-    
+
             $message = "Livre '{$book['Titre']}' réservé avec succès !";
             $messageType = 'success';
         } else {
             $message = "Erreur lors de la réservation.";
             $messageType = 'error';
         }
-    
     } else {
         $message = "Ce livre n'est plus disponible.";
         $messageType = 'error';
@@ -106,7 +105,7 @@ if ($statusFilter > 0) {
 $whereClause = $whereConditions ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
 
 // Requête principale
-$booksQuery = "SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur, g.Libéllé_Genre, s.Libéllé_Status, s.ID_Status
+$booksQuery = "SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur, g.Libéllé_Genre, s.Libéllé_Status, s.ID_Status, l.Image
                FROM livres l
                JOIN auteurs a ON l.Auteur = a.ID_Auteur
                JOIN genre g ON l.Genre = g.ID_Genre
@@ -132,12 +131,14 @@ $statusResult = $conn->query($statusQuery);
 
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bibliothèque - Catalogue</title>
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
+
 <body>
     <header>
         <div class="bar">
@@ -211,6 +212,11 @@ $statusResult = $conn->query($statusQuery);
                 <div class="books">
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
                         <div class="book">
+                            <?php if (!empty($book['Image'])): ?>
+                                <img src="data:image/jpeg;base64,<?= base64_encode($book['Image']) ?>"
+                                    alt="<?= htmlspecialchars($book['Titre']) ?>"
+                                    style="width:100%; height:auto; border-radius:8px; margin-bottom:10px;">
+                            <?php endif; ?>
                             <h3><?= htmlspecialchars($book['Titre']) ?></h3>
                             <div class="meta">
                                 <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
@@ -229,7 +235,8 @@ $statusResult = $conn->query($statusQuery);
                                     <?= htmlspecialchars($book['Libéllé_Status']) ?>
                                 </span>
 
-                                <?php if ($book['ID_Status'] == 1): // Disponible ?>
+                                <?php if ($book['ID_Status'] == 1): // Disponible 
+                                ?>
                                     <form method="POST" style="margin: 0;">
                                         <input type="hidden" name="book_id" value="<?= $book['ID'] ?>">
                                         <button type="submit" name="reserve_book" class="button" style="padding: 6px 12px; font-size: 13px;">
@@ -251,4 +258,5 @@ $statusResult = $conn->query($statusQuery);
         <p>&copy; <?= date("Y") ?> Bibliothèque</p>
     </footer>
 </body>
+
 </html>
