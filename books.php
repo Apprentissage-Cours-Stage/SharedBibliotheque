@@ -146,7 +146,9 @@ $statusResult = $conn->query($statusQuery);
                 Bibliothèque
             </div>
             <nav>
+                <a href="index.php">Accueil</a>
                 <a href="books.php">Catalogue</a>
+                <a href="profile.php">Mon Compte</a>
                 <a href="logout.php">Déconnexion</a>
             </nav>
         </div>

@@ -43,6 +43,7 @@ $booksResult = $conn->query($booksQuery);
                 <a href="dashboard.php" class="button" style="margin-left: 10px;">Dashboard</a>
             <?php endif; ?>
             <?php if (!empty($_SESSION['user_id'])): ?>
+                <a href="books.php">Catalogue</a>
                 <a href="profile.php">Mon compte</a>
                 <a href="logout.php" class="button secondary" style="margin-left: 10px;">Déconnexion</a>
             <?php endif ?>
