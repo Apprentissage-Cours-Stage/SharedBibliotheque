@@ -72,28 +72,6 @@ if ($_POST) {
         }
     }
 
-    if (isset($_POST['cancel_reservation'])) {
-        $reservationId = (int)$_POST['reservation_id'];
-        $bookId = (int)$_POST['book_id'];
-
-        // Supprimer la réservation
-        $deleteQuery = $conn->prepare("UPDATE historique SET Date_Rendu = NOW(), Status_reservation = 'Terminées' WHERE ID_Reservation = ?");
-        $deleteQuery->bind_param("i", $reservationId);
-
-        if ($deleteQuery->execute()) {
-            // Remettre le livre en disponible
-            $updateBookQuery = $conn->prepare("UPDATE livres SET `Disponibilité` = 1 WHERE ID = ?");
-            $updateBookQuery->bind_param("i", $bookId);
-            $updateBookQuery->execute();
-
-            $message = "Réservation annulée avec succès !";
-            $messageType = 'success';
-        } else {
-            $message = "Erreur lors de l'annulation.";
-            $messageType = 'error';
-        }
-    }
-
     if (isset($_POST['save_edit'])) {
         $id = (int)$_POST['book_id'];
         $titre = $_POST['titre'];
@@ -114,18 +92,60 @@ if ($_POST) {
         if ($stmt->execute()) {
             $message = "Livre mis à jour avec succès.";
             $messageType = "success";
-
-            header("Location: books_admins.php");
-            exit();
         } else {
             $message = "Erreur lors de la mise à jour.";
             $messageType = "error";
-
-            header("Location: books_admins.php");
-            exit();
         }
     }
 }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_book'])) {
+    $titre = trim($_POST['titre']);
+    $auteur = (int)$_POST['auteur'];
+    $genre = (int)$_POST['genre'];
+    $datePubli = $_POST['date_publi'] ?: null;
+    $accroche = trim($_POST['accroche']);
+    $dispo = (int)$_POST['disponibilite'];
+    $imageData = null;
+
+    if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $fileTmp  = $_FILES['image']['tmp_name'];
+        $fileName = $_FILES['image']['name'];
+        $fileSize = (int)$_FILES['image']['size'];
+
+        $allowedExt = ['jpg','jpeg','png','webp','gif'];
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+        if (!in_array($ext, $allowedExt)) {
+            $message = "Format d'image non autorisé.";
+            $messageType = "error";
+        } elseif ($fileSize > 4 * 1024 * 1024) {
+            $message = "Image trop lourde (max 4 Mo).";
+            $messageType = "error";
+        } else {
+            $imageData = file_get_contents($fileTmp);
+        }
+    }
+
+    if (empty($messageType) && !empty($titre) && $auteur > 0 && $genre > 0) {
+        $stmt = $conn->prepare("
+            INSERT INTO livres (Titre, Auteur, Genre, Date_Publi, Accroche, Disponibilité, Image)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        $null = NULL; // placeholder pour bind_param
+        $stmt->bind_param("siissib", $titre, $auteur, $genre, $datePubli, $accroche, $dispo, $null);
+        $stmt->send_long_data(6, $imageData);
+
+        if ($stmt->execute()) {
+            $message = "Livre ajouté avec succès.";
+            $messageType = "success";
+        } else {
+            $message = "Erreur lors de l'ajout du livre : " . $stmt->error;
+            $messageType = "error";
+        }
+    }
+}
+
+
 
 // Filtres
 $searchTerm = isset($_GET['search']) ? trim($_GET['search']) : '';
@@ -155,7 +175,7 @@ $booksQuery = "
     SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur,
            g.Libéllé_Genre, s.Libéllé_Status, s.ID_Status,
            h.ID_Reservation, h.Date_Reservation, h.Status_reservation AS Status_reservation,
-           c.Email AS ReservedBy
+           c.Email AS ReservedBy, l.Image
     FROM livres l
     JOIN auteurs a ON l.Auteur = a.ID_Auteur
     JOIN genre g ON l.Genre = g.ID_Genre
@@ -261,6 +281,12 @@ $stats = $statsResult->fetch_assoc();
         }
     </style>
 </head>
+<script>
+function toggleAddBookForm() {
+    const form = document.getElementById('addBookForm');
+    form.style.display = (form.style.display === 'none' || form.style.display === '') ? 'block' : 'none';
+}
+</script>
 
 <body>
     <header>
@@ -310,10 +336,64 @@ $stats = $statsResult->fetch_assoc();
                 </div>
                 <div class="stat-card">
                     <div class="stat-number" style="color: var(--danger)"><?= (int)$stats['empruntes'] ?></div>
-                    <div>En Attente</div>
+                    <div>Empruntés</div>
                 </div>
             </div>
         </section>
+        <?php
+// Récupérer auteurs et genres pour les listes déroulantes
+$auteursList = $conn->query("SELECT ID_Auteur, Nom_Auteur FROM auteurs ORDER BY Nom_Auteur ASC");
+$genresList = $conn->query("SELECT ID_Genre, Libéllé_Genre FROM genre ORDER BY Libéllé_Genre ASC");
+$statusesList = $conn->query("SELECT ID_Status, Libéllé_Status FROM status ORDER BY Libéllé_Status ASC");
+?>
+
+<button type="button" class="button" onclick="toggleAddBookForm()" style="margin-bottom: 15px;">
+    ➕ Ajouter un livre
+</button>
+
+<div id="addBookForm" style="display: none; background: var(--panel); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="add_book" value="1">
+
+        <label>Titre *</label>
+        <input type="text" name="titre" required>
+
+        <label>Auteur *</label>
+        <select name="auteur" required>
+            <option value="">-- Sélectionner --</option>
+            <?php while ($a = $auteursList->fetch_assoc()): ?>
+                <option value="<?= $a['ID_Auteur'] ?>"><?= htmlspecialchars($a['Nom_Auteur']) ?></option>
+            <?php endwhile; ?>
+        </select>
+
+        <label>Genre *</label>
+        <select name="genre" required>
+            <option value="">-- Sélectionner --</option>
+            <?php while ($g = $genresList->fetch_assoc()): ?>
+                <option value="<?= $g['ID_Genre'] ?>"><?= htmlspecialchars($g['Libéllé_Genre']) ?></option>
+            <?php endwhile; ?>
+        </select>
+
+        <label>Date de publication</label>
+        <input type="date" name="date_publi">
+
+        <label>Résumé</label>
+        <textarea name="accroche"></textarea>
+
+        <label>Disponibilité</label>
+        <select name="disponibilite">
+            <?php while ($s = $statusesList->fetch_assoc()): ?>
+                <option value="<?= $s['ID_Status'] ?>"><?= htmlspecialchars($s['Libéllé_Status']) ?></option>
+            <?php endwhile; ?>
+        </select>
+
+        <label>Image (jpg, png, webp, gif — max 4 Mo)</label>
+        <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif">
+
+        <button type="submit" class="button" style="margin-top: 10px;">💾 Enregistrer</button>
+    </form>
+</div>
+
 
         <!-- Filtres -->
         <section>
@@ -347,66 +427,56 @@ $stats = $statsResult->fetch_assoc();
                 <div class="books">
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
                         <div class="book">
-                            <?php if (isset($_GET['edit']) && $_GET['edit'] == $book['ID']): ?>
-                                <!-- Mode édition -->
-                                <form method="POST">
-                                    <input type="hidden" name="book_id" value="<?= $book['ID'] ?>">
+    <?php if (isset($_GET['edit']) && $_GET['edit'] == $book['ID']): ?>
+        <!-- Mode édition -->
+        <form method="POST">
+            <input type="hidden" name="book_id" value="<?= $book['ID'] ?>">
+            
+            <label>Titre</label>
+            <input type="text" name="titre" value="<?= htmlspecialchars($book['Titre']) ?>">
 
-                                    <label>Titre</label>
-                                    <input type="text" name="titre" value="<?= htmlspecialchars($book['Titre']) ?>">
+            <label>Auteur</label>
+            <input type="text" name="auteur" value="<?= htmlspecialchars($book['Nom_Auteur']) ?>">
 
-                                    <label>Auteur</label>
-                                    <input type="text" name="auteur" value="<?= htmlspecialchars($book['Nom_Auteur']) ?>">
+            <label>Genre</label>
+            <input type="text" name="genre" value="<?= htmlspecialchars($book['Libéllé_Genre']) ?>">
 
-                                    <label>Genre</label>
-                                    <input type="text" name="genre" value="<?= htmlspecialchars($book['Libéllé_Genre']) ?>">
+            <label>Date de publication</label>
+            <input type="date" name="date_publi" value="<?= htmlspecialchars($book['Date_Publi']) ?>">
 
-                                    <label>Date de publication</label>
-                                    <input type="date" name="date_publi" value="<?= htmlspecialchars($book['Date_Publi']) ?>">
+            <label>Résumé</label>
+            <textarea name="accroche"><?= htmlspecialchars($book['Accroche']) ?></textarea>
 
-                                    <label>Résumé</label>
-                                    <textarea name="accroche"><?= htmlspecialchars($book['Accroche']) ?></textarea>
+            <button type="submit" name="save_edit" class="button">💾 Enregistrer</button>
+            <a href="books_admins.php" class="button secondary">Annuler</a>
+        </form>
+    <?php else: ?>
+        <!-- Mode affichage -->
+        <?php if (!empty($book['Image'])): ?>
+    <img src="data:image/jpeg;base64,<?= base64_encode($book['Image']) ?>"
+         alt="Image de <?= htmlspecialchars($book['Titre']) ?>"
+         style="width: 100%; height: 180px; object-fit: cover; border-radius: 8px; margin-bottom: 8px;">
+<?php endif; ?>
 
-                                    <button type="submit" name="save_edit" class="button">💾 Enregistrer</button>
-                                    <a href="books_admins.php" class="button secondary">Annuler</a>
-                                </form>
-                            <?php else: ?>
-                                <!-- Mode affichage -->
-                                <h3><?= htmlspecialchars($book['Titre']) ?></h3>
-                                <div class="meta">
-                                    <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
-                                    <strong>Genre:</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
-                                    <strong>Publication:</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
-                                </div>
-                                <?php if (!empty($book['Accroche'])): ?>
-                                    <p><?= htmlspecialchars($book['Accroche']) ?></p>
-                                <?php endif; ?>
+        <h3><?= htmlspecialchars($book['Titre']) ?></h3>
+        <div class="meta">
+            <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
+            <strong>Genre:</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
+            <strong>Publication:</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
+        </div>
+        <?php if (!empty($book['Accroche'])): ?>
+            <p><?= htmlspecialchars($book['Accroche']) ?></p>
+        <?php endif; ?>
 
-                                <?php if ($_SESSION['role'] === 'Administrateur'): ?>
-                                    <a href="books_admins.php?edit=<?= $book['ID'] ?>" class="button">✏️ Éditer</a>
-                                <?php endif; ?>
-                            <?php endif; ?>
-                            <!-- Informations de réservation -->
-                            <?php if (!empty($book['ID_Reservation']) && $book['Status_reservation'] == "En Cours"): ?>
-                                <div class="reservation-info">
-                                    <strong>Réservé par:</strong> <?= htmlspecialchars($book['ReservedBy']) ?><br>
-                                    <strong>Date:</strong> <?= date('d/m/Y H:i', strtotime($book['Date_Reservation'])) ?>
-                                    <form method="POST" style="margin-top: 8px;">
-                                        <input type="hidden" name="reservation_id" value="<?= (int)$book['ID_Reservation'] ?>">
-                                        <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
-                                        <button type="submit" name="cancel_reservation" class="button" style="background: var(--danger); padding: 4px 8px; font-size: 12px;">
-                                            Annuler Réservation
-                                        </button>
-                                    </form>
-                                </div>
-                            <?php endif; ?>
-                            <div style="margin-top: auto;">
-                                <span class="tag" style="background: <?= $book['ID_Status'] == 1 ? 'linear-gradient(135deg,var(--primary),#10b981)' : ($book['ID_Status'] == 2 ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,var(--danger),#dc2626)') ?>">
+        <?php if ($_SESSION['role'] === 'Administrateur'): ?>
+            <a href="books_admins.php?edit=<?= $book['ID'] ?>" class="button">✏️ Éditer</a>
+        <?php endif; ?>
+    <?php endif; ?>
+    <span class="tag" style="background: <?= $book['ID_Status'] == 1 ? 'linear-gradient(135deg,var(--primary),#10b981)' : ($book['ID_Status'] == 2 ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,var(--danger),#dc2626)') ?>">
                                     <?= htmlspecialchars($book['Libéllé_Status']) ?>
                                 </span>
-
-                                <!-- Actions admin -->
-                                <form method="POST" class="admin-actions">
+    <!-- Actions admin -->
+    <form method="POST" class="admin-actions">
                                     <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
                                     <select name="new_status">
                                         <?php
@@ -418,10 +488,9 @@ $stats = $statsResult->fetch_assoc();
                                             </option>
                                         <?php endwhile; ?>
                                     </select>
-                                    <button type="submit" name="change_status">Changer</button>
-                                </form>
-                            </div>
-                        </div>
+                                    <button type="submit" name="change_status">Changer</button> 
+</div>
+
                     <?php endwhile; ?>
                 </div>
             <?php else: ?>
