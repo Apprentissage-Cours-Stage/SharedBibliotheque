@@ -33,15 +33,15 @@ $booksResult = $conn->query($booksQuery);
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-    
+
     <header>
         <h1>Bienvenue à la Bibliothèque</h1>
         <nav>
-  <a href="profile.php">Mon compte</a>
   <?php if (!empty($_SESSION['role']) && $_SESSION['role'] === 'Administrateur'): ?>
     <a href="dashboard.php" class="button" style="margin-left: 10px;">Dashboard</a>
   <?php endif; ?>
   <?php if (!empty($_SESSION['user_id'])): ?>
+      <a href="profile.php">Mon compte</a>
     <a href="logout.php" class="button secondary" style="margin-left: 10px;">Déconnexion</a>
   <?php endif?>
   <?php if (empty($_SESSION['user_id'])) : ?>
