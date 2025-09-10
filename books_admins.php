@@ -53,10 +53,10 @@ if ($_POST) {
     if (isset($_POST['change_status'])) {
         $bookId = (int)$_POST['book_id'];
         $newStatus = (int)$_POST['new_status'];
-        
+
         $updateQuery = $conn->prepare("UPDATE livres SET `Disponibilité` = ? WHERE ID = ?");
         $updateQuery->bind_param("ii", $newStatus, $bookId);
-        
+
         if ($updateQuery->execute()) {
             // Si le statut devient "Disponible", supprimer les réservations
             if ($newStatus === 1) {
@@ -75,17 +75,17 @@ if ($_POST) {
     if (isset($_POST['cancel_reservation'])) {
         $reservationId = (int)$_POST['reservation_id'];
         $bookId = (int)$_POST['book_id'];
-        
+
         // Supprimer la réservation
-        $deleteQuery = $conn->prepare("DELETE FROM historique WHERE ID_Reservation = ?");
+        $deleteQuery = $conn->prepare("UPDATE historique SET Date_Rendu = NOW(), Status_reservation = 'Terminées' WHERE ID_Reservation = ?");
         $deleteQuery->bind_param("i", $reservationId);
-        
+
         if ($deleteQuery->execute()) {
             // Remettre le livre en disponible
             $updateBookQuery = $conn->prepare("UPDATE livres SET `Disponibilité` = 1 WHERE ID = ?");
             $updateBookQuery->bind_param("i", $bookId);
             $updateBookQuery->execute();
-            
+
             $message = "Réservation annulée avec succès !";
             $messageType = 'success';
         } else {
@@ -119,17 +119,27 @@ if ($statusFilter > 0) {
 $whereClause = $whereConditions ? ('WHERE ' . implode(' AND ', $whereConditions)) : '';
 
 // Requête principale avec informations de réservation
-$booksQuery = "SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur,
-                      g.`Libéllé_Genre` AS `Libéllé_Genre`, s.`Libéllé_Status` AS `Libéllé_Status`, s.ID_Status,
-                      h.ID_Reservation, h.Date_Reservation, c.Email AS ReservedBy
-               FROM livres l
-               JOIN auteurs a ON l.Auteur = a.ID_Auteur
-               JOIN genre g ON l.Genre = g.ID_Genre
-               JOIN status s ON l.`Disponibilité` = s.ID_Status
-               LEFT JOIN historique h ON l.ID = h.ID_Livres AND h.Date_Reservation IS NOT NULL
-               LEFT JOIN connexion c ON h.ID_utilisateurs = c.ID_Utilisateurs
-               $whereClause
-               ORDER BY l.Titre ASC";
+$booksQuery = "
+    SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur,
+           g.Libéllé_Genre, s.Libéllé_Status, s.ID_Status,
+           h.ID_Reservation, h.Date_Reservation, h.Status_reservation AS Status_reservation,
+           c.Email AS ReservedBy
+    FROM livres l
+    JOIN auteurs a ON l.Auteur = a.ID_Auteur
+    JOIN genre g ON l.Genre = g.ID_Genre
+    JOIN status s ON l.Disponibilité = s.ID_Status
+    LEFT JOIN historique h 
+        ON h.ID_Reservation = (
+            SELECT h2.ID_Reservation
+            FROM historique h2
+            WHERE h2.ID_Livres = l.ID
+            ORDER BY h2.Date_Reservation DESC, h2.ID_Reservation DESC
+            LIMIT 1
+        )
+    LEFT JOIN connexion c ON h.ID_utilisateurs = c.ID_Utilisateurs
+    $whereClause
+    ORDER BY l.Titre ASC
+";
 
 $stmt = $conn->prepare($booksQuery);
 if ($params) {
@@ -156,21 +166,70 @@ $stats = $statsResult->fetch_assoc();
 
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administration - Gestion des Livres</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
-        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
-        .stat-card { background: var(--panel); border: 1px solid rgba(148,163,184,.14); border-radius: 12px; padding: 16px; text-align: center; }
-        .stat-number { font-size: 24px; font-weight: 700; color: var(--primary); }
-        .admin-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-        .admin-actions select { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3); background: var(--panel); color: var(--text); }
-        .admin-actions button { padding: 4px 8px; font-size: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; }
-        .reservation-info { background: rgba(96,165,250,.1); border: 1px solid rgba(96,165,250,.3); border-radius: 8px; padding: 8px; margin: 8px 0; font-size: 13px; }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--panel);
+            border: 1px solid rgba(148, 163, 184, .14);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .admin-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .admin-actions select {
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, .3);
+            background: var(--panel);
+            color: var(--text);
+        }
+
+        .admin-actions button {
+            padding: 4px 8px;
+            font-size: 12px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .reservation-info {
+            background: rgba(96, 165, 250, .1);
+            border: 1px solid rgba(96, 165, 250, .3);
+            border-radius: 8px;
+            padding: 8px;
+            margin: 8px 0;
+            font-size: 13px;
+        }
     </style>
-    </head>
+</head>
+
 <body>
     <header>
         <div class="bar">
@@ -229,7 +288,7 @@ $stats = $statsResult->fetch_assoc();
                     <label for="search">Rechercher un livre ou auteur</label>
                     <input type="text" id="search" name="search" value="<?= htmlspecialchars($searchTerm) ?>" placeholder="Titre ou auteur...">
                 </div>
-                
+
                 <div>
                     <label for="status">Statut</label>
                     <select id="status" name="status">
@@ -241,7 +300,7 @@ $stats = $statsResult->fetch_assoc();
                         <?php endwhile; ?>
                     </select>
                 </div>
-                
+
                 <button type="submit" class="button">Filtrer</button>
             </form>
         </section>
@@ -259,15 +318,15 @@ $stats = $statsResult->fetch_assoc();
                                 <strong>Genre:</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
                                 <strong>Publication:</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
                             </div>
-                            
+
                             <?php if (!empty($book['Accroche'])): ?>
                                 <p style="font-size: 14px; color: var(--muted); margin: 8px 0;">
                                     <?= htmlspecialchars($book['Accroche']) ?>
                                 </p>
                             <?php endif; ?>
-                            
+
                             <!-- Informations de réservation -->
-                            <?php if (!empty($book['ID_Reservation'])): ?>
+                            <?php if (!empty($book['ID_Reservation']) && $book['Status_reservation'] == "En Cours"): ?>
                                 <div class="reservation-info">
                                     <strong>Réservé par:</strong> <?= htmlspecialchars($book['ReservedBy']) ?><br>
                                     <strong>Date:</strong> <?= date('d/m/Y H:i', strtotime($book['Date_Reservation'])) ?>
@@ -280,19 +339,19 @@ $stats = $statsResult->fetch_assoc();
                                     </form>
                                 </div>
                             <?php endif; ?>
-                            
+
                             <div style="margin-top: auto;">
                                 <span class="tag" style="background: <?= $book['ID_Status'] == 1 ? 'linear-gradient(135deg,var(--primary),#10b981)' : ($book['ID_Status'] == 2 ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,var(--danger),#dc2626)') ?>">
                                     <?= htmlspecialchars($book['Libéllé_Status']) ?>
                                 </span>
-                                
+
                                 <!-- Actions admin -->
                                 <form method="POST" class="admin-actions">
                                     <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
                                     <select name="new_status">
-                                        <?php 
+                                        <?php
                                         $statusResult->data_seek(0); // Reset pointer
-                                        while ($status = $statusResult->fetch_assoc()): 
+                                        while ($status = $statusResult->fetch_assoc()):
                                         ?>
                                             <option value="<?= $status['ID_Status'] ?>" <?= $book['ID_Status'] == $status['ID_Status'] ? 'selected' : '' ?>>
                                                 <?= htmlspecialchars($status['Libéllé_Status']) ?>
@@ -315,5 +374,5 @@ $stats = $statsResult->fetch_assoc();
         <p>&copy; <?= date("Y") ?> Bibliothèque - Administration</p>
     </footer>
 </body>
-</html>
 
+</html>
