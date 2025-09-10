@@ -46,34 +46,27 @@ if ($_POST && isset($_POST['reserve_book'])) {
 
     if ($checkResult->num_rows > 0) {
         $book = $checkResult->fetch_assoc();
-
-        // Vérifier si l'utilisateur n'a pas déjà réservé ce livre
-        $existingQuery = $conn->prepare("SELECT ID_Reservation FROM historique WHERE ID_utilisateurs = ? AND ID_Livres = ? AND Date_Reservation IS NOT NULL");
-        $existingQuery->bind_param("ii", $userId, $bookId);
-        $existingQuery->execute();
-        $existingResult = $existingQuery->get_result();
-
-        if ($existingResult->num_rows == 0) {
-            // Créer la réservation
-            $reserveQuery = $conn->prepare("INSERT INTO historique (ID_utilisateurs, ID_Livres, Date_Reservation) VALUES (?, ?, NOW())");
-            $reserveQuery->bind_param("ii", $userId, $bookId);
-
-            if ($reserveQuery->execute()) {
-                // Changer le statut du livre à "Réservé" (ID 2)
-                $updateQuery = $conn->prepare("UPDATE livres SET Disponibilité = 2 WHERE ID = ?");
-                $updateQuery->bind_param("i", $bookId);
-                $updateQuery->execute();
-
-                $message = "Livre '{$book['Titre']}' réservé avec succès !";
-                $messageType = 'success';
-            } else {
-                $message = "Erreur lors de la réservation.";
-                $messageType = 'error';
-            }
+    
+        // Créer la réservation sans vérifier si elle existe déjà
+        $reserveQuery = $conn->prepare("
+            INSERT INTO historique (ID_utilisateurs, ID_Livres, Date_Reservation, Status_reservation) 
+            VALUES (?, ?, NOW(), 'En Cours')
+        ");
+        $reserveQuery->bind_param("ii", $userId, $bookId);
+    
+        if ($reserveQuery->execute()) {
+            // Changer le statut du livre à "Réservé" (ID 2)
+            $updateQuery = $conn->prepare("UPDATE livres SET Disponibilité = 2 WHERE ID = ?");
+            $updateQuery->bind_param("i", $bookId);
+            $updateQuery->execute();
+    
+            $message = "Livre '{$book['Titre']}' réservé avec succès !";
+            $messageType = 'success';
         } else {
-            $message = "Vous avez déjà réservé ce livre.";
+            $message = "Erreur lors de la réservation.";
             $messageType = 'error';
         }
+    
     } else {
         $message = "Ce livre n'est plus disponible.";
         $messageType = 'error';
