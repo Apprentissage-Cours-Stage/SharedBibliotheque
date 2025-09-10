@@ -26,6 +26,8 @@ if (!$_SESSION || $_SESSION['role'] !== 'Administrateur') {
   <h1>Bienvenue à la Bibliothèque</h1>
   <nav>
     <a href="profile.php">Mon compte</a>
+    <a href="books_admins.php">Gestion des livres</a>
+    <a href="users.php">Gestions des utilisateurs</a>
     <a href="logout.php" class="button secondary" style="margin-left: 10px;">Déconnexion</a>
   </nav>
 </header>

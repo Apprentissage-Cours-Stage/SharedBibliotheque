@@ -130,9 +130,9 @@ $users = $conn->query("SELECT ID_Utilisateurs, Email, Role FROM connexion ORDER 
                 <div class="dot"></div> Admin - Bibliothèque
             </div>
             <nav>
-                <a href="dashboard.php">Accueil</a>
-                <a href="books_admins.php">Livres</a>
-                <a href="users_admin.php" class="active">Utilisateurs</a>
+                <a href="dashboard.php">Dashboard</a>
+                <a href="books_admins.php">Gestions des Livres</a>
+                <a href="users_admin.php" class="active">Gestions des Utilisateurs</a>
                 <a href="logout.php">Déconnexion</a>
             </nav>
         </div>

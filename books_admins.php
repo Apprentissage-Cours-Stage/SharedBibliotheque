@@ -240,6 +240,7 @@ $stats = $statsResult->fetch_assoc();
             <nav>
                 <a href="dashboard.php">Dashboard</a>
                 <a href="books_admins.php">Gestion Livres</a>
+                <a href="users.php">Gestion de utilisateurs</a>
                 <a href="logout.php">Déconnexion</a>
             </nav>
         </div>
