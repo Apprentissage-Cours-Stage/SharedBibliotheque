@@ -18,7 +18,7 @@ $messageType = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_genre'])) {
   $nomGenre = trim($_POST['nom_genre']);
   if (!empty($nomGenre)) {
-    $stmt = $conn->prepare("INSERT INTO genre (Libéllé_Genre) VALUES (?)");
+    $stmt = $conn->prepare("INSERT INTO genre (`Libéllé_Genre`) VALUES (?)");
     $stmt->bind_param("s", $nomGenre);
     if ($stmt->execute()) {
       $message = "Genre ajouté avec succès.";
@@ -126,7 +126,7 @@ $auteurs = $conn->query("SELECT * FROM auteurs ORDER BY Nom_Auteur ASC");
           <?php while ($genre = $genres->fetch_assoc()): ?>
             <li>
               <?= htmlspecialchars($genre['Libéllé_Genre']) ?>
-              <a href="genre.php?delete_genre=<?= $genre['ID_Genre'] ?>" class="button secondary" style="margin-left: 10px; background: var(--danger); color: white;">Supprimer</a>
+              <a href="genres.php?delete_genre=<?= $genre['ID_Genre'] ?>" class="button secondary" style="margin-left: 10px; background: var(--danger); color: white;">Supprimer</a>
             </li>
           <?php endwhile; ?>
         </ul>
@@ -143,7 +143,7 @@ $auteurs = $conn->query("SELECT * FROM auteurs ORDER BY Nom_Auteur ASC");
           <?php while ($auteur = $auteurs->fetch_assoc()): ?>
             <li>
               <?= htmlspecialchars($auteur['Nom_Auteur']) ?>
-              <a href="genre.php?delete_auteur=<?= $auteur['ID_Auteur'] ?>" class="button secondary" style="margin-left: 10px; background: var(--danger); color: white;">Supprimer</a>
+              <a href="genres.php?delete_auteur=<?= $auteur['ID_Auteur'] ?>" class="button secondary" style="margin-left: 10px; background: var(--danger); color: white;">Supprimer</a>
             </li>
           <?php endwhile; ?>
         </ul>
