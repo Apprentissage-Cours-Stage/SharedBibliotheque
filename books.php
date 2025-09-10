@@ -146,6 +146,9 @@ $statusResult = $conn->query($statusQuery);
                 Bibliothèque
             </div>
             <nav>
+                <?php if (!empty($_SESSION['role']) && $_SESSION['role'] === 'Administrateur'): ?>
+                    <a href="dashboard.php" class="button" style="margin-left: 10px;">Dashboard</a>
+                <?php endif; ?>
                 <a href="index.php">Accueil</a>
                 <a href="books.php">Catalogue</a>
                 <a href="profile.php">Mon Compte</a>

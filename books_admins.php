@@ -238,9 +238,11 @@ $stats = $statsResult->fetch_assoc();
                 Admin - Bibliothèque
             </div>
             <nav>
+                <a href="index.php">Accueil</a>
                 <a href="dashboard.php">Dashboard</a>
                 <a href="books_admins.php">Gestion Livres</a>
                 <a href="users.php">Gestion de utilisateurs</a>
+                <a href="genres.php">Gestions des genres/auteurs</a>
                 <a href="logout.php">Déconnexion</a>
             </nav>
         </div>

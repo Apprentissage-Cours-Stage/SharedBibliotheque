@@ -25,9 +25,10 @@ if (!$_SESSION || $_SESSION['role'] !== 'Administrateur') {
 <header>
   <h1>Bienvenue à la Bibliothèque</h1>
   <nav>
-    <a href="profile.php">Mon compte</a>
+    <a href="index.php">Accueil</a>
     <a href="books_admins.php">Gestion des livres</a>
     <a href="users.php">Gestions des utilisateurs</a>
+    <a href="genres.php">Gestions des genres/auteurs</a>
     <a href="logout.php" class="button secondary" style="margin-left: 10px;">Déconnexion</a>
   </nav>
 </header>
@@ -40,7 +41,7 @@ if (!$_SESSION || $_SESSION['role'] !== 'Administrateur') {
     <div class="admin-links">
       <a href="books_admins.php" class="button">📚 Gérer les livres</a>
       <a href="users.php" class="button">👥 Gérer les utilisateurs</a>
-      <a href="admin/genres.php" class="button">🏷️ Gérer les genres</a>
+      <a href="genres.php" class="button">🏷️ Gérer les genres</a>
     </div>
   </section>
 </main>
