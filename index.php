@@ -27,28 +27,30 @@ $booksResult = $conn->query($booksQuery);
 
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
     <meta charset="UTF-8">
     <title>Bibliothèque - Accueil</title>
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
+
 <body>
 
     <header>
         <h1>Bienvenue à la Bibliothèque</h1>
         <nav>
-  <?php if (!empty($_SESSION['role']) && $_SESSION['role'] === 'Administrateur'): ?>
-    <a href="dashboard.php" class="button" style="margin-left: 10px;">Dashboard</a>
-  <?php endif; ?>
-  <?php if (!empty($_SESSION['user_id'])): ?>
-      <a href="profile.php">Mon compte</a>
-    <a href="logout.php" class="button secondary" style="margin-left: 10px;">Déconnexion</a>
-  <?php endif?>
-  <?php if (empty($_SESSION['user_id'])) : ?>
-    <a href="signup.php">Inscription</a>
-    <a href="signin.php">Connexion</a>
-  <?php endif; ?>
-</nav>
+            <?php if (!empty($_SESSION['role']) && $_SESSION['role'] === 'Administrateur'): ?>
+                <a href="dashboard.php" class="button" style="margin-left: 10px;">Dashboard</a>
+            <?php endif; ?>
+            <?php if (!empty($_SESSION['user_id'])): ?>
+                <a href="profile.php">Mon compte</a>
+                <a href="logout.php" class="button secondary" style="margin-left: 10px;">Déconnexion</a>
+            <?php endif ?>
+            <?php if (empty($_SESSION['user_id'])) : ?>
+                <a href="signup.php">Inscription</a>
+                <a href="signin.php">Connexion</a>
+            <?php endif; ?>
+        </nav>
 
     </header>
 
@@ -56,16 +58,18 @@ $booksResult = $conn->query($booksQuery);
         <section>
             <h2>Livres récemment disponibles</h2>
             <?php if ($booksResult && $booksResult->num_rows > 0): ?>
-                <ul>
+                <div class="books">
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
-                        <li>
-                            <strong><?= htmlspecialchars($book['Titre']) ?></strong> 
-                            par <?= htmlspecialchars($book['Nom_Auteur']) ?> 
-                            (<?= htmlspecialchars($book['Date_Publi']) ?>) - 
-                            Genre: <?= htmlspecialchars($book['Libéllé_Genre']) ?>
-                        </li>
+                        <div class="book">
+                            <h3><?= htmlspecialchars($book['Titre']) ?></h3>
+                            <div class="meta">
+                                <strong>Auteur :</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
+                                <strong>Genre :</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
+                                <strong>Publication :</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
+                            </div>
+                        </div>
                     <?php endwhile; ?>
-                </ul>
+                </div>
             <?php else: ?>
                 <p>Aucun livre disponible pour le moment.</p>
             <?php endif; ?>
@@ -88,4 +92,5 @@ $booksResult = $conn->query($booksQuery);
         <p>&copy; <?= date("Y") ?> Bibliothèque</p>
     </footer>
 </body>
+
 </html>
