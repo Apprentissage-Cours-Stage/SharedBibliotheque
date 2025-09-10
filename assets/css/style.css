@@ -264,6 +264,89 @@
     background:linear-gradient(135deg,var(--primary),#10b981);
     padding:4px 8px; border-radius:999px; width:max-content;
   }
+
+  .users {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.user-card {
+    background: var(--panel);
+    border: 1px solid rgba(148, 163, 184, .14);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.user-card h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.user-meta {
+    font-size: 14px;
+    margin-bottom: 12px;
+    color: var(--text);
+}
+
+.user-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.user-actions select {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, .3);
+    background: var(--panel);
+    color: var(--text);
+}
+
+.user-actions button {
+    padding: 6px 12px;
+    font-size: 14px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: white;
+}
+
+.user-actions button[name="change_role"] {
+    background: linear-gradient(135deg, var(--primary), #10b981);
+}
+
+.user-actions button[name="change_role"]:hover {
+    filter: brightness(1.1);
+}
+
+.user-actions button[name="delete_user"] {
+    background: linear-gradient(135deg, var(--danger), #dc2626);
+}
+
+.user-actions button[name="delete_user"]:hover {
+    filter: brightness(1.1);
+}
+
+.user-actions select {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, .3);
+    background: var(--panel);
+    color: var(--text);
+    transition: all 0.2s ease;
+}
+
+.user-actions select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+}
   
   /* Listes simples (fallback si <ul> sans cartes) */
   ul.simple{list-style:none;margin-top:8px}
