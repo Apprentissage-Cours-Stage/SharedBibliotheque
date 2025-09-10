@@ -93,6 +93,38 @@ if ($_POST) {
             $messageType = 'error';
         }
     }
+
+    if (isset($_POST['save_edit'])) {
+        $id = (int)$_POST['book_id'];
+        $titre = $_POST['titre'];
+        $auteur = $_POST['auteur'];
+        $genre = $_POST['genre'];
+        $datePubli = $_POST['date_publi'];
+        $accroche = $_POST['accroche'];
+
+        $stmt = $conn->prepare("
+            UPDATE livres l
+            JOIN auteurs a ON l.Auteur = a.ID_Auteur
+            JOIN genre g ON l.Genre = g.ID_Genre
+            SET l.Titre = ?, a.Nom_Auteur = ?, g.Libéllé_Genre = ?, l.Date_Publi = ?, l.Accroche = ?
+            WHERE l.ID = ?
+        ");
+        $stmt->bind_param("sssssi", $titre, $auteur, $genre, $datePubli, $accroche, $id);
+
+        if ($stmt->execute()) {
+            $message = "Livre mis à jour avec succès.";
+            $messageType = "success";
+
+            header("Location: books_admins.php");
+            exit();
+        } else {
+            $message = "Erreur lors de la mise à jour.";
+            $messageType = "error";
+
+            header("Location: books_admins.php");
+            exit();
+        }
+    }
 }
 
 // Filtres
@@ -278,7 +310,7 @@ $stats = $statsResult->fetch_assoc();
                 </div>
                 <div class="stat-card">
                     <div class="stat-number" style="color: var(--danger)"><?= (int)$stats['empruntes'] ?></div>
-                    <div>Empruntés</div>
+                    <div>En Attente</div>
                 </div>
             </div>
         </section>
@@ -315,19 +347,45 @@ $stats = $statsResult->fetch_assoc();
                 <div class="books">
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
                         <div class="book">
-                            <h3><?= htmlspecialchars($book['Titre']) ?></h3>
-                            <div class="meta">
-                                <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
-                                <strong>Genre:</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
-                                <strong>Publication:</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
-                            </div>
+                            <?php if (isset($_GET['edit']) && $_GET['edit'] == $book['ID']): ?>
+                                <!-- Mode édition -->
+                                <form method="POST">
+                                    <input type="hidden" name="book_id" value="<?= $book['ID'] ?>">
 
-                            <?php if (!empty($book['Accroche'])): ?>
-                                <p style="font-size: 14px; color: var(--muted); margin: 8px 0;">
-                                    <?= htmlspecialchars($book['Accroche']) ?>
-                                </p>
+                                    <label>Titre</label>
+                                    <input type="text" name="titre" value="<?= htmlspecialchars($book['Titre']) ?>">
+
+                                    <label>Auteur</label>
+                                    <input type="text" name="auteur" value="<?= htmlspecialchars($book['Nom_Auteur']) ?>">
+
+                                    <label>Genre</label>
+                                    <input type="text" name="genre" value="<?= htmlspecialchars($book['Libéllé_Genre']) ?>">
+
+                                    <label>Date de publication</label>
+                                    <input type="date" name="date_publi" value="<?= htmlspecialchars($book['Date_Publi']) ?>">
+
+                                    <label>Résumé</label>
+                                    <textarea name="accroche"><?= htmlspecialchars($book['Accroche']) ?></textarea>
+
+                                    <button type="submit" name="save_edit" class="button">💾 Enregistrer</button>
+                                    <a href="books_admins.php" class="button secondary">Annuler</a>
+                                </form>
+                            <?php else: ?>
+                                <!-- Mode affichage -->
+                                <h3><?= htmlspecialchars($book['Titre']) ?></h3>
+                                <div class="meta">
+                                    <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
+                                    <strong>Genre:</strong> <?= htmlspecialchars($book['Libéllé_Genre']) ?><br>
+                                    <strong>Publication:</strong> <?= htmlspecialchars($book['Date_Publi']) ?>
+                                </div>
+                                <?php if (!empty($book['Accroche'])): ?>
+                                    <p><?= htmlspecialchars($book['Accroche']) ?></p>
+                                <?php endif; ?>
+
+                                <?php if ($_SESSION['role'] === 'Administrateur'): ?>
+                                    <a href="books_admins.php?edit=<?= $book['ID'] ?>" class="button">✏️ Éditer</a>
+                                <?php endif; ?>
                             <?php endif; ?>
-
                             <!-- Informations de réservation -->
                             <?php if (!empty($book['ID_Reservation']) && $book['Status_reservation'] == "En Cours"): ?>
                                 <div class="reservation-info">
@@ -342,7 +400,6 @@ $stats = $statsResult->fetch_assoc();
                                     </form>
                                 </div>
                             <?php endif; ?>
-
                             <div style="margin-top: auto;">
                                 <span class="tag" style="background: <?= $book['ID_Status'] == 1 ? 'linear-gradient(135deg,var(--primary),#10b981)' : ($book['ID_Status'] == 2 ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,var(--danger),#dc2626)') ?>">
                                     <?= htmlspecialchars($book['Libéllé_Status']) ?>
