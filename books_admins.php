@@ -125,6 +125,74 @@ if ($_POST) {
             exit();
         }
     }
+
+    if (isset($_POST['delete_book'])) {
+        $bookId = (int)$_POST['book_id'];
+
+        // Supprimer l'historique lié
+        $deleteHistory = $conn->prepare("DELETE FROM historique WHERE ID_Livres = ?");
+        $deleteHistory->bind_param("i", $bookId);
+        $deleteHistory->execute();
+
+        // Supprimer le livre
+        $deleteBook = $conn->prepare("DELETE FROM livres WHERE ID = ?");
+        $deleteBook->bind_param("i", $bookId);
+
+        if ($deleteBook->execute()) {
+            $message = "Livre supprimé avec succès.";
+            $messageType = "success";
+        } else {
+            $message = "Erreur lors de la suppression.";
+            $messageType = "error";
+        }
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_book'])) {
+    $titre = trim($_POST['titre']);
+    $auteur = (int)$_POST['auteur'];
+    $genre = (int)$_POST['genre'];
+    $datePubli = $_POST['date_publi'] ?: null;
+    $accroche = trim($_POST['accroche']);
+    $dispo = (int)$_POST['disponibilite'];
+    $imageData = null;
+
+    if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $fileTmp  = $_FILES['image']['tmp_name'];
+        $fileName = $_FILES['image']['name'];
+        $fileSize = (int)$_FILES['image']['size'];
+
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+        if (!in_array($ext, $allowedExt)) {
+            $message = "Format d'image non autorisé.";
+            $messageType = "error";
+        } elseif ($fileSize > 4 * 1024 * 1024) {
+            $message = "Image trop lourde (max 4 Mo).";
+            $messageType = "error";
+        } else {
+            $imageData = file_get_contents($fileTmp);
+        }
+    }
+
+    if (empty($messageType) && !empty($titre) && $auteur > 0 && $genre > 0) {
+        $stmt = $conn->prepare("
+            INSERT INTO livres (Titre, Auteur, Genre, Date_Publi, Accroche, Disponibilité, Image)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        $null = NULL; // placeholder pour bind_param
+        $stmt->bind_param("siissib", $titre, $auteur, $genre, $datePubli, $accroche, $dispo, $null);
+        $stmt->send_long_data(6, $imageData);
+
+        if ($stmt->execute()) {
+            $message = "Livre ajouté avec succès.";
+            $messageType = "success";
+        } else {
+            $message = "Erreur lors de l'ajout du livre : " . $stmt->error;
+            $messageType = "error";
+        }
+    }
 }
 
 // Filtres
@@ -155,7 +223,7 @@ $booksQuery = "
     SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi, a.Nom_Auteur,
            g.Libéllé_Genre, s.Libéllé_Status, s.ID_Status,
            h.ID_Reservation, h.Date_Reservation, h.Status_reservation AS Status_reservation,
-           c.Email AS ReservedBy
+           c.Email AS ReservedBy, l.Image
     FROM livres l
     JOIN auteurs a ON l.Auteur = a.ID_Auteur
     JOIN genre g ON l.Genre = g.ID_Genre
@@ -198,6 +266,14 @@ $stats = $statsResult->fetch_assoc();
 
 <!DOCTYPE html>
 <html lang="fr">
+<script>
+    function toggleAddBookForm() {
+        const form = document.getElementById("addBookForm");
+        form.style.display = (form.style.display === "none" || form.style.display === "") ?
+            "block" :
+            "none";
+    }
+</script>
 
 <head>
     <meta charset="UTF-8">
@@ -259,6 +335,33 @@ $stats = $statsResult->fetch_assoc();
             margin: 8px 0;
             font-size: 13px;
         }
+
+        .button {
+            display: inline-block;
+            padding: 6px 12px;
+            font-size: 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: var(--accent);
+            color: white;
+            transition: background 0.3s;
+            text-decoration: none;
+        }
+
+        .button:hover {
+            background: #2563eb;
+            /* bleu plus foncé */
+        }
+
+        .button.secondary {
+            background: #6b7280;
+            /* gris */
+        }
+
+        .button.danger {
+            background: var(--danger);
+        }
     </style>
 </head>
 
@@ -314,7 +417,59 @@ $stats = $statsResult->fetch_assoc();
                 </div>
             </div>
         </section>
+        <?php
+        // Récupérer auteurs et genres pour les listes déroulantes
+        $auteursList = $conn->query("SELECT ID_Auteur, Nom_Auteur FROM auteurs ORDER BY Nom_Auteur ASC");
+        $genresList = $conn->query("SELECT ID_Genre, Libéllé_Genre FROM genre ORDER BY Libéllé_Genre ASC");
+        $statusesList = $conn->query("SELECT ID_Status, Libéllé_Status FROM status ORDER BY Libéllé_Status ASC");
+        ?>
 
+        <button type="button" class="button" onclick="toggleAddBookForm()" style="margin-bottom: 15px;">
+            ➕ Ajouter un livre
+        </button>
+
+        <div id="addBookForm" style="display: none; background: var(--panel); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="add_book" value="1">
+
+                <label>Titre *</label>
+                <input type="text" name="titre" required>
+
+                <label>Auteur *</label>
+                <select name="auteur" required>
+                    <option value="">-- Sélectionner --</option>
+                    <?php while ($a = $auteursList->fetch_assoc()): ?>
+                        <option value="<?= $a['ID_Auteur'] ?>"><?= htmlspecialchars($a['Nom_Auteur']) ?></option>
+                    <?php endwhile; ?>
+                </select>
+
+                <label>Genre *</label>
+                <select name="genre" required>
+                    <option value="">-- Sélectionner --</option>
+                    <?php while ($g = $genresList->fetch_assoc()): ?>
+                        <option value="<?= $g['ID_Genre'] ?>"><?= htmlspecialchars($g['Libéllé_Genre']) ?></option>
+                    <?php endwhile; ?>
+                </select>
+
+                <label>Date de publication</label>
+                <input type="date" name="date_publi">
+
+                <label>Résumé</label>
+                <textarea name="accroche"></textarea>
+
+                <label>Disponibilité</label>
+                <select name="disponibilite">
+                    <?php while ($s = $statusesList->fetch_assoc()): ?>
+                        <option value="<?= $s['ID_Status'] ?>"><?= htmlspecialchars($s['Libéllé_Status']) ?></option>
+                    <?php endwhile; ?>
+                </select>
+
+                <label>Image (jpg, png, webp, gif — max 4 Mo)</label>
+                <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif">
+
+                <button type="submit" class="button" style="margin-top: 10px;">💾 Enregistrer</button>
+            </form>
+        </div>
         <!-- Filtres -->
         <section>
             <h2>Recherche et Filtres</h2>
@@ -372,6 +527,18 @@ $stats = $statsResult->fetch_assoc();
                                 </form>
                             <?php else: ?>
                                 <!-- Mode affichage -->
+                                 <form method="POST" style="position: absolute; top: 8px; right: 8px;">
+                                        <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
+                                        <button type="submit" name="delete_book"
+                                            style="background: transparent; border: none; cursor: pointer; font-size: 18px; color: var(--danger);">
+                                            ✖
+                                        </button>
+                                    </form>
+                                <?php if (!empty($book['Image'])): ?>
+                                    <img src="data:image/jpeg;base64,<?= base64_encode($book['Image']) ?>"
+                                        alt="<?= htmlspecialchars($book['Titre']) ?>"
+                                        style="width:100%; height:auto; border-radius:8px; margin-bottom:10px;">
+                                <?php endif; ?>
                                 <h3><?= htmlspecialchars($book['Titre']) ?></h3>
                                 <div class="meta">
                                     <strong>Auteur:</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>

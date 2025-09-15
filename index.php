@@ -14,7 +14,7 @@ require_once 'includes/db.php';
 
 // Récupération des 5 derniers livres disponibles
 $booksQuery = "SELECT l.ID, l.Titre, l.Accroche, l.Date_Publi,
-a.Nom_Auteur, g.Libéllé_Genre, s.Libéllé_Status
+a.Nom_Auteur, g.Libéllé_Genre, s.Libéllé_Status, l.Image
 FROM livres l
 JOIN auteurs a ON l.Auteur = a.ID_Auteur
 JOIN genre g ON l.Genre = g.ID_Genre
@@ -62,6 +62,11 @@ $booksResult = $conn->query($booksQuery);
                 <div class="books">
                     <?php while ($book = $booksResult->fetch_assoc()): ?>
                         <div class="book">
+                            <?php if (!empty($book['Image'])): ?>
+                                <img src="data:image/jpeg;base64,<?= base64_encode($book['Image']) ?>"
+                                    alt="<?= htmlspecialchars($book['Titre']) ?>"
+                                    style="width:100%; height:auto; border-radius:8px; margin-bottom:10px;">
+                            <?php endif; ?>
                             <h3><?= htmlspecialchars($book['Titre']) ?></h3>
                             <div class="meta">
                                 <strong>Auteur :</strong> <?= htmlspecialchars($book['Nom_Auteur']) ?><br>
