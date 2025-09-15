@@ -125,6 +125,27 @@ if ($_POST) {
             exit();
         }
     }
+
+    if (isset($_POST['delete_book'])) {
+        $bookId = (int)$_POST['book_id'];
+
+        // Supprimer l'historique lié
+        $deleteHistory = $conn->prepare("DELETE FROM historique WHERE ID_Livres = ?");
+        $deleteHistory->bind_param("i", $bookId);
+        $deleteHistory->execute();
+
+        // Supprimer le livre
+        $deleteBook = $conn->prepare("DELETE FROM livres WHERE ID = ?");
+        $deleteBook->bind_param("i", $bookId);
+
+        if ($deleteBook->execute()) {
+            $message = "Livre supprimé avec succès.";
+            $messageType = "success";
+        } else {
+            $message = "Erreur lors de la suppression.";
+            $messageType = "error";
+        }
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_book'])) {
@@ -246,13 +267,14 @@ $stats = $statsResult->fetch_assoc();
 <!DOCTYPE html>
 <html lang="fr">
 <script>
-function toggleAddBookForm() {
-    const form = document.getElementById("addBookForm");
-    form.style.display = (form.style.display === "none" || form.style.display === "") 
-        ? "block" 
-        : "none";
-}
+    function toggleAddBookForm() {
+        const form = document.getElementById("addBookForm");
+        form.style.display = (form.style.display === "none" || form.style.display === "") ?
+            "block" :
+            "none";
+    }
 </script>
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -505,6 +527,13 @@ function toggleAddBookForm() {
                                 </form>
                             <?php else: ?>
                                 <!-- Mode affichage -->
+                                 <form method="POST" style="position: absolute; top: 8px; right: 8px;">
+                                        <input type="hidden" name="book_id" value="<?= (int)$book['ID'] ?>">
+                                        <button type="submit" name="delete_book"
+                                            style="background: transparent; border: none; cursor: pointer; font-size: 18px; color: var(--danger);">
+                                            ✖
+                                        </button>
+                                    </form>
                                 <?php if (!empty($book['Image'])): ?>
                                     <img src="data:image/jpeg;base64,<?= base64_encode($book['Image']) ?>"
                                         alt="<?= htmlspecialchars($book['Titre']) ?>"
